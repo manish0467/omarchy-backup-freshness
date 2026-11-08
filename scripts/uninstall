@@ -6,6 +6,7 @@
 set -euo pipefail
 
 SYSTEMD_USER_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+HOOKS_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/hooks"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/backup-freshness"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/backup-freshness"
 
@@ -21,7 +22,11 @@ rm -f "$SYSTEMD_USER_DIR/backup-freshness-check.service" "$SYSTEMD_USER_DIR/back
 systemctl --user daemon-reload 2>/dev/null || true
 echo "Disabled and removed systemd user timer."
 
-# 2. Optionally remove state files
+# 2. Remove hooks
+rm -f "$HOOKS_DIR/post-boot.d/backup-freshness.hook" "$HOOKS_DIR/post-update.d/backup-freshness.hook"
+echo "Removed Omarchy event hooks."
+
+# 3. Optionally remove state files
 rm -rf "$STATE_DIR"
 echo "Removed runtime state files."
 

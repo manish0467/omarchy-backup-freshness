@@ -23,6 +23,7 @@ BarWidget {
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
+  // Reacts to file changes via inotify without polling or timer loops (zero battery drain)
   FileView {
     id: statusFile
     path: root.statusPath
@@ -117,14 +118,6 @@ BarWidget {
     if (root.bar) {
       root.bar.run("systemctl --user start backup-freshness-check.service 2>/dev/null || " + root.pluginBinDir + "/backup-freshness-check")
     }
-  }
-
-  // Periodic poll to re-read relative age and catch file replaces
-  Timer {
-    interval: 60000
-    running: true
-    repeat: true
-    onTriggered: root.reload()
   }
 
   Component.onCompleted: {

@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Omarchy post-update hook: runs after omarchy update completes
+PLUGIN_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins/alen.backup-freshness"
+if [ -x "$PLUGIN_DIR/bin/backup-freshness-check" ]; then
+    "$PLUGIN_DIR/bin/backup-freshness-check" >/dev/null 2>&1 &
+fi
