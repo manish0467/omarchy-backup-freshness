@@ -1,0 +1,25 @@
+{
+  // Paste these entries into ~/.config/omarchy/extensions/omarchy-menu.jsonc
+  // to add Backup Freshness actions to the Omarchy Super+Space menu.
+
+  "backup-freshness": {
+    "icon": "󰅐",
+    "label": "Backup Freshness",
+    "description": "Backup and dotfiles freshness status"
+  },
+  "backup-freshness.tui": {
+    "icon": "󰘔",
+    "label": "Open Interactive Status TUI",
+    "action": "omarchy-launch-floating-terminal-with-presentation ~/.config/omarchy/plugins/alen.backup-freshness/bin/backup-freshness-tui"
+  },
+  "backup-freshness.check": {
+    "icon": "󰑐",
+    "label": "Run Freshness Check Now",
+    "action": "systemctl --user start backup-freshness-check.service 2>/dev/null || ~/.config/omarchy/plugins/alen.backup-freshness/bin/backup-freshness-check"
+  },
+  "backup-freshness.dotfiles": {
+    "icon": "󰊢",
+    "label": "Review & Sync Dotfiles",
+    "action": "omarchy-launch-floating-terminal-with-presentation 'cd ~/dotfiles && git status && echo \"\" && gum confirm \"Commit and push changes?\" && git add -A && git commit -m \"sync dotfiles\" && git push'"
+  }
+}

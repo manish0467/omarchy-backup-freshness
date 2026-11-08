@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Backup Freshness Status Formatter - Formats cached status for Waybar, menus, or CLI."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+
+def get_default_state_path() -> Path:
+    xdg_state = os.environ.get("XDG_STATE_HOME")
+    base = Path(xdg_state) if xdg_state else Path.home() / ".local" / "state"
+    return base / "backup-freshness" / "status.json"
+
+
+def format_waybar(data: dict) -> str:
+    worst_state = data.get("worst_state", "unknown")
+    sources = data.get("sources", [])
+
+    # State icons
+    icons = {
+        "ok": "󰅐",
+        "warning": "󰅐",
+        "stale": "󰅐",
+        "error": "󰀦",
+        "unknown": "󰋖",
+    }
+    icon = icons.get(worst_state, "󰅐")
+
+    # Determine main label text (e.g. oldest/worst age or count)
+    label_age = ""
+    stale_or_warn = [s for s in sources if s.get("state") in ("warning", "stale", "error")]
+    if stale_or_warn:
+        # Pick the most severe
+        target = stale_or_warn[0]
+        if target.get("state") == "error":
+            label_age = "err"
+        else:
+            label_age = target.get("human_age", "")
+    elif sources:
+        # If all ok, show youngest or first
+        label_age = sources[0].get("human_age", "")
+
+    display_text = f"{icon} {label_age}".strip()
+
+    # Build rich tooltip
+    checked_at = data.get("checked_at")
+    checked_str = "never"
+    if checked_at:
+        age_check = int(time.time() - checked_at)
+        if age_check < 60:
+            checked_str = "just now"
+        else:
+            checked_str = f"{age_check // 60}m ago"
+
+    tooltip_lines = [
+        f"<b>Backup Freshness ({worst_state.upper()})</b>",
+        f"<small>Last checked: {checked_str}</small>",
+        "",
+    ]
+
+    for s in sources:
+        name = s.get("name", "source")
+        state = s.get("state", "unknown")
+        human_age = s.get("human_age", "never")
+        detail = s.get("detail", "")
+        error = s.get("error")
+
+        badge_color = {
+            "ok": "#a6e3a1",
+            "warning": "#f9e2af",
+            "stale": "#f38ba8",
+            "error": "#f38ba8",
+            "unknown": "#6c7086",
+        }.get(state, "#cdd6f4")
+
+        status_text = f"<span color='{badge_color}'>● {name}</span>: <b>{human_age}</b>"
+        tooltip_lines.append(status_text)
+        if error:
+            tooltip_lines.append(f"  <small color='#f38ba8'>⚠ {error}</small>")
+        elif detail:
+            tooltip_lines.append(f"  <small color='#a6adc8'>{detail}</small>")
+
+    tooltip_lines.append("")
+    tooltip_lines.append("<small>Left-click: Interactive TUI | Right-click: Refresh</small>")
+
+    payload = {
+        "text": display_text,
+        "alt": worst_state,
+        "tooltip": "\n".join(tooltip_lines),
+        "class": worst_state,
+    }
+    return json.dumps(payload)
+
+
+def format_summary(data: dict) -> str:
+    worst = data.get("worst_state", "unknown").upper()
+    sources = data.get("sources", [])
+    lines = [f"Backup Freshness: {worst}"]
+    for s in sources:
+        name = s.get("name", "source")
+        age = s.get("human_age", "never")
+        state = s.get("state", "unknown")
+        detail = s.get("detail", "")
+        lines.append(f"  • {name} [{state}]: {age} ({detail})")
+    return "\n".join(lines)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Format backup freshness status")
+    parser.add_argument(
+        "format",
+        nargs="?",
+        default="waybar",
+        choices=["waybar", "json", "summary"],
+        help="Output format (default: waybar)",
+    )
+    parser.add_argument(
+        "--state-file",
+        type=Path,
+        default=get_default_state_path(),
+        help="Path to status.json",
+    )
+    args = parser.parse_args()
+
+    if not args.state_file.is_file():
+        # Fallback empty payload
+        empty = {
+            "checked_at": None,
+            "worst_state": "unknown",
+            "sources": [],
+        }
+        if args.format == "waybar":
+            print(format_waybar(empty))
+        elif args.format == "json":
+            print(json.dumps(empty))
+        else:
+            print("Backup Freshness: UNKNOWN (no checks run yet)")
+        return 0
+
+    try:
+        with open(args.state_file, "r") as f:
+            data = json.load(f)
+    except Exception as ex:
+        err_payload = {
+            "text": "󰀦 err",
+            "tooltip": f"Failed to read state: {ex}",
+            "class": "error",
+        }
+        if args.format == "waybar":
+            print(json.dumps(err_payload))
+        else:
+            print(f"Error: {ex}", file=sys.stderr)
+        return 1
+
+    if args.format == "waybar":
+        print(format_waybar(data))
+    elif args.format == "json":
+        print(json.dumps(data, indent=2))
+    elif args.format == "summary":
+        print(format_summary(data))
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

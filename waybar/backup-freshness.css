@@ -1,0 +1,32 @@
+/* Backup Freshness styling for Waybar
+ * Integrates with Omarchy's Waybar variants and base16 / @define-color palettes
+ */
+
+#custom-backup-freshness {
+    padding: 0 10px;
+    margin: 0 2px;
+    border-radius: 8px;
+    transition: all 0.3s ease;
+}
+
+#custom-backup-freshness.ok {
+    color: @foreground;
+}
+
+#custom-backup-freshness.warning {
+    color: @color3; /* Amber / yellow in base16 themes */
+}
+
+#custom-backup-freshness.stale {
+    color: @color1; /* Red */
+    font-weight: bold;
+}
+
+#custom-backup-freshness.error {
+    color: @color1; /* Red */
+    font-weight: bold;
+}
+
+#custom-backup-freshness.unknown {
+    color: @color8; /* Dimmed / muted */
+}

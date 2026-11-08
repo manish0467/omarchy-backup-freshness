@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Uninstall Helper for Omarchy Backup Freshness
+# ==============================================================================
+
+set -euo pipefail
+
+SYSTEMD_USER_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/backup-freshness"
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/backup-freshness"
+
+echo "==> Uninstalling Omarchy Backup Freshness services..."
+
+# 1. Disable and remove systemd timer & service
+if systemctl --user is-active --quiet backup-freshness-check.timer 2>/dev/null; then
+    systemctl --user stop backup-freshness-check.timer 2>/dev/null || true
+fi
+systemctl --user disable backup-freshness-check.timer 2>/dev/null || true
+
+rm -f "$SYSTEMD_USER_DIR/backup-freshness-check.service" "$SYSTEMD_USER_DIR/backup-freshness-check.timer"
+systemctl --user daemon-reload 2>/dev/null || true
+echo "Disabled and removed systemd user timer."
+
+# 2. Optionally remove state files
+rm -rf "$STATE_DIR"
+echo "Removed runtime state files."
+
+if [ "${1:-}" = "--purge" ]; then
+    rm -rf "$CONFIG_DIR"
+    echo "Purged configuration directory ($CONFIG_DIR)."
+else
+    echo "Configuration kept at $CONFIG_DIR (pass --purge to remove)."
+fi
+
+echo "==> Uninstall complete."

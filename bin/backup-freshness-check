@@ -1,0 +1,420 @@
+#!/usr/bin/env python3
+"""Backup Freshness Collector - Queries all configured sources and records status.
+
+Zero external dependencies - runs on standard Python 3.11+ (tomllib).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any, Dict
+
+# Support relative imports whether executed directly or via python module
+SELF_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SELF_DIR.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+try:
+    import tomllib
+except ImportError:
+    import tomli as tomllib  # type: ignore
+
+from adapters import SourceStatus, format_human_age, get_adapter, parse_duration
+
+
+def get_default_config_path() -> Path:
+    xdg_config = os.environ.get("XDG_CONFIG_HOME")
+    base = Path(xdg_config) if xdg_config else Path.home() / ".config"
+    return base / "backup-freshness" / "config.toml"
+
+
+def get_default_state_path() -> Path:
+    xdg_state = os.environ.get("XDG_STATE_HOME")
+    base = Path(xdg_state) if xdg_state else Path.home() / ".local" / "state"
+    return base / "backup-freshness" / "status.json"
+
+
+def load_config(config_path: Path) -> Dict[str, Any]:
+    if not config_path.is_file():
+        # Fallback default configuration if user hasn't created one yet
+        dotfiles_candidate = Path.home() / "dotfiles"
+        return {
+            "defaults": {
+                "warning_after": "12h",
+                "stale_after": "24h",
+                "timeout": 10,
+                "notify_on_stale": True,
+            },
+            "source": [
+                {
+                    "name": "dotfiles",
+                    "adapter": "git",
+                    "path": str(dotfiles_candidate),
+                    "check_uncommitted": True,
+                    "check_unpushed": True,
+                    "backup_command": f"omarchy-launch-floating-terminal-with-presentation 'cd {dotfiles_candidate} && git status && gum confirm \"Commit and push changes?\" && git add -A && git commit -m \"sync dotfiles\" && git push'",
+                }
+            ],
+        }
+
+    try:
+        with open(config_path, "rb") as f:
+            return tomllib.load(f)
+    except Exception as ex:
+        print(f"Error loading config {config_path}: {ex}", file=sys.stderr)
+        return {"defaults": {}, "source": []}
+
+
+def send_stale_notification(source: SourceStatus, reason: str = "stale") -> None:
+    """Send a desktop notification when a backup source goes stale or errors."""
+    title = f"Backup Alert: {source.name.capitalize()}"
+    if reason == "error":
+        msg = f"Backup check failed: {source.error}"
+        urgency = "critical"
+        glyph = "󰀦"
+    else:
+        msg = f"Last backup was {source.human_age} ago (stale threshold: {format_human_age(source.stale_after)})"
+        urgency = "critical"
+        glyph = "󰅐"
+
+    # 1. Try omarchy-notification-send
+    omarchy_notifier = shutil.which("omarchy-notification-send")
+    if omarchy_notifier:
+        try:
+            subprocess.run(
+                [
+                    omarchy_notifier,
+                    "--app-name",
+                    "backup-freshness",
+                    "-u",
+                    urgency,
+                    "-g",
+                    glyph,
+                    title,
+                    msg,
+                ],
+                check=False,
+                timeout=5,
+                stdin=subprocess.DEVNULL,
+            )
+            return
+        except Exception:
+            pass
+
+    # 2. Fallback to notify-send
+    notify_send = shutil.which("notify-send")
+    if notify_send:
+        try:
+            subprocess.run(
+                [
+                    notify_send,
+                    "-u",
+                    urgency,
+                    "-a",
+                    "Backup Freshness",
+                    title,
+                    msg,
+                ],
+                check=False,
+                timeout=5,
+                stdin=subprocess.DEVNULL,
+            )
+        except Exception:
+            pass
+
+
+def signal_waybar() -> None:
+    """If Waybar is running, send SIGRTMIN+8 so its custom module refreshes immediately."""
+    try:
+        subprocess.run(["pkill", "-RTMIN+8", "-x", "waybar"], check=False, timeout=2)
+    except Exception:
+        pass
+
+
+def evaluate_worst_state(sources: list[SourceStatus]) -> str:
+    if not sources:
+        return "unknown"
+    states = {s.state for s in sources}
+    if "error" in states:
+        return "error"
+    if "stale" in states:
+        return "stale"
+    if "warning" in states:
+        return "warning"
+    if "ok" in states:
+        return "ok"
+    return "unknown"
+
+
+def generate_mock_status(mock_type: str) -> Dict[str, Any]:
+    now = time.time()
+    sources_data = []
+
+    if mock_type == "all-ok":
+        sources_data = [
+            SourceStatus(
+                name="dotfiles",
+                adapter="git",
+                last_success=now - 3600,
+                state="ok",
+                age_seconds=3600,
+                human_age="1h",
+                detail="clean, pushed",
+            ),
+            SourceStatus(
+                name="system-restic",
+                adapter="restic",
+                last_success=now - 7200,
+                state="ok",
+                age_seconds=7200,
+                human_age="2h",
+                detail="repo: /mnt/backup",
+            ),
+        ]
+    elif mock_type == "warning":
+        sources_data = [
+            SourceStatus(
+                name="dotfiles",
+                adapter="git",
+                last_success=now - 50000,
+                state="warning",
+                age_seconds=50000,
+                human_age="13h",
+                detail="1 uncommitted change",
+            )
+        ]
+    elif mock_type == "stale":
+        sources_data = [
+            SourceStatus(
+                name="dotfiles",
+                adapter="git",
+                last_success=now - 172800,
+                state="stale",
+                age_seconds=172800,
+                human_age="2d",
+                detail="3 uncommitted changes",
+            )
+        ]
+    elif mock_type == "error":
+        sources_data = [
+            SourceStatus(
+                name="btrfs-snapshots",
+                adapter="btrfs",
+                state="error",
+                error="Permission denied listing subvolumes",
+            )
+        ]
+    else:  # mixed
+        sources_data = [
+            SourceStatus(
+                name="dotfiles",
+                adapter="git",
+                last_success=now - 7200,
+                state="ok",
+                age_seconds=7200,
+                human_age="2h",
+                detail="clean",
+            ),
+            SourceStatus(
+                name="system-backup",
+                adapter="restic",
+                last_success=now - 250000,
+                state="stale",
+                age_seconds=250000,
+                human_age="2d",
+                detail="repo: /mnt/backup",
+            ),
+            SourceStatus(
+                name="btrfs-snapshots",
+                adapter="btrfs",
+                state="error",
+                error="Snapper config 'root' unavailable",
+            ),
+        ]
+
+    worst = evaluate_worst_state(sources_data)
+    return {
+        "checked_at": now,
+        "worst_state": worst,
+        "sources": [s.to_dict() for s in sources_data],
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Omarchy Backup Freshness Checker - monitors backup freshness."
+    )
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=get_default_config_path(),
+        help="Path to config.toml",
+    )
+    parser.add_argument(
+        "--state-file",
+        type=Path,
+        default=get_default_state_path(),
+        help="Path to status.json output",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print status to stdout without writing to state file",
+    )
+    parser.add_argument(
+        "--mock",
+        choices=["all-ok", "warning", "stale", "error", "mixed"],
+        help="Simulate a specific status condition for UI/alert testing",
+    )
+    parser.add_argument(
+        "--fake-timestamps",
+        type=str,
+        help='JSON string mapping source name to epoch timestamp or ISO string, e.g. \'{"dotfiles": 1730000000}\'',
+    )
+    parser.add_argument(
+        "--single",
+        type=str,
+        help="Run check only for one named source",
+    )
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="Verbose logging to stderr",
+    )
+
+    args = parser.parse_args()
+
+    # Handle mock mode directly
+    if args.mock:
+        payload = generate_mock_status(args.mock)
+        if args.dry_run:
+            print(json.dumps(payload, indent=2))
+        else:
+            args.state_file.parent.mkdir(parents=True, exist_ok=True)
+            with open(args.state_file, "w") as f:
+                json.dump(payload, f, indent=2)
+            signal_waybar()
+            print(f"Mock state '{args.mock}' written to {args.state_file}")
+        return 0
+
+    config = load_config(args.config)
+    global_defaults = config.get("defaults", {})
+    sources_cfg = config.get("source", [])
+
+    if args.single:
+        sources_cfg = [s for s in sources_cfg if s.get("name") == args.single]
+        if not sources_cfg:
+            print(f"No source named '{args.single}' in config", file=sys.stderr)
+            return 1
+
+    # Load existing state to preserve notified flags
+    previous_notified: Dict[str, bool] = {}
+    if args.state_file.is_file():
+        try:
+            with open(args.state_file, "r") as f:
+                old_data = json.load(f)
+                for s in old_data.get("sources", []):
+                    previous_notified[s.get("name", "")] = s.get("notified_stale", False)
+        except Exception:
+            pass
+
+    # Optional fake timestamps map
+    fake_map: Dict[str, float] = {}
+    if args.fake_timestamps:
+        try:
+            raw_map = json.loads(args.fake_timestamps)
+            for k, v in raw_map.items():
+                if isinstance(v, (int, float)):
+                    fake_map[k] = float(v)
+                elif isinstance(v, str):
+                    try:
+                        from datetime import datetime
+                        fake_map[k] = datetime.fromisoformat(v).timestamp()
+                    except Exception:
+                        pass
+        except Exception as ex:
+            print(f"Failed to parse --fake-timestamps: {ex}", file=sys.stderr)
+
+    now = time.time()
+    results: list[SourceStatus] = []
+    notify_enabled = global_defaults.get("notify_on_stale", True)
+
+    for scfg in sources_cfg:
+        name = scfg.get("name", "unnamed")
+        adapter_type = scfg.get("adapter", "touch")
+        adapter = get_adapter(adapter_type)
+        if not adapter:
+            st = SourceStatus(
+                name=name,
+                adapter=adapter_type,
+                state="error",
+                error=f"Unknown adapter type: '{adapter_type}'",
+            )
+            st.evaluate_state(now)
+            results.append(st)
+            continue
+
+        if args.verbose:
+            print(f"Checking {name} using {adapter_type}...", file=sys.stderr)
+
+        status = adapter.check(scfg, global_defaults)
+
+        # Inject fake timestamp if requested
+        if name in fake_map:
+            status.last_success = fake_map[name]
+            status.evaluate_state(now)
+
+        # Preserve / manage notification state
+        was_notified = previous_notified.get(name, False)
+        status.notified_stale = was_notified
+
+        if status.state in ("stale", "error"):
+            if notify_enabled and not was_notified and scfg.get("notify_on_stale", True):
+                send_stale_notification(status, reason=status.state)
+                status.notified_stale = True
+        else:
+            # When backup succeeds (state returns to ok or warning), reset notification latch
+            status.notified_stale = False
+
+        results.append(status)
+
+    worst_state = evaluate_worst_state(results)
+    payload = {
+        "checked_at": now,
+        "worst_state": worst_state,
+        "sources": [r.to_dict() for r in results],
+    }
+
+    if args.dry_run:
+        print(json.dumps(payload, indent=2))
+        return 0
+
+    # Atomic file replacement
+    args.state_file.parent.mkdir(parents=True, exist_ok=True)
+    temp_dir = args.state_file.parent
+    with tempfile.NamedTemporaryFile("w", dir=temp_dir, delete=False) as tf:
+        json.dump(payload, tf, indent=2)
+        tf.write("\n")
+        temp_path = tf.name
+
+    os.replace(temp_path, args.state_file)
+    if args.verbose:
+        print(f"Wrote status to {args.state_file} (worst: {worst_state})", file=sys.stderr)
+
+    # Signal Waybar if present
+    signal_waybar()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

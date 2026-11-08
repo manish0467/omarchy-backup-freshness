@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodic Check for Omarchy Backup & Dotfiles Freshness
+
+[Timer]
+OnBootSec=1m
+OnUnitActiveSec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

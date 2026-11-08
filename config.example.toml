@@ -1,0 +1,92 @@
+# ==============================================================================
+# Omarchy Backup & Dotfiles Freshness Configuration
+# Location: ~/.config/backup-freshness/config.toml
+# ==============================================================================
+
+[defaults]
+# Default freshness thresholds applied to all sources unless overridden
+warning_after = "12h"    # Status changes to warning (amber/accent) after 12h
+stale_after = "24h"      # Status changes to stale (red/urgent) after 24h
+timeout = 10             # Subprocess timeout in seconds for each adapter
+notify_on_stale = true   # Send a desktop notification when a source becomes stale
+
+# ------------------------------------------------------------------------------
+# 1. Dotfiles Git Repository (GNU Stow / Git)
+# ------------------------------------------------------------------------------
+[[source]]
+name = "dotfiles"
+adapter = "git"
+path = "~/dotfiles"
+check_uncommitted = true  # Flag uncommitted or untracked modifications
+check_unpushed = true     # Flag commits not yet pushed to origin
+warning_after = "12h"
+stale_after = "24h"
+# Command to run when "Run Backup" is pressed in the interactive TUI
+backup_command = "omarchy-launch-floating-terminal-with-presentation 'cd ~/dotfiles && git status && gum confirm \"Commit and push changes?\" && git add -A && git commit -m \"sync dotfiles\" && git push'"
+
+# ------------------------------------------------------------------------------
+# 2. Restic Backup Repository (Optional)
+# ------------------------------------------------------------------------------
+# [[source]]
+# name = "system-restic"
+# adapter = "restic"
+# repo = "/mnt/backup/restic"
+# password_file = "~/.config/restic/password"
+# warning_after = "1d"
+# stale_after = "3d"
+# backup_command = "systemctl --user start restic-backup.service"
+
+# ------------------------------------------------------------------------------
+# 3. Borg Backup Archive (Optional)
+# ------------------------------------------------------------------------------
+# [[source]]
+# name = "home-borg"
+# adapter = "borg"
+# repo = "/mnt/backup/borg"
+# warning_after = "1d"
+# stale_after = "3d"
+# backup_command = "systemctl --user start borg-backup.service"
+
+# ------------------------------------------------------------------------------
+# 4. Btrfs Snapshots (Snapper / Btrbk / Subvolumes)
+# ------------------------------------------------------------------------------
+# [[source]]
+# name = "btrfs-root"
+# adapter = "btrfs"
+# method = "snapper"          # Options: "snapper", "btrbk", or "directory"
+# snapper_config = "root"     # Snapper config name
+# warning_after = "6h"
+# stale_after = "24h"
+# backup_command = "sudo snapper -c root create -d 'manual snapshot'"
+
+# ------------------------------------------------------------------------------
+# 5. Rsync / Rclone Sync Job (Marker File or Log)
+# ------------------------------------------------------------------------------
+# [[source]]
+# name = "cloud-sync"
+# adapter = "rclone"
+# marker_file = "~/.local/state/rclone-cloud.done"
+# warning_after = "1d"
+# stale_after = "2d"
+# backup_command = "rclone sync ~/Documents remote:Documents && touch ~/.local/state/rclone-cloud.done"
+
+# ------------------------------------------------------------------------------
+# 6. Systemd User/System Service Timer
+# ------------------------------------------------------------------------------
+# [[source]]
+# name = "nightly-db-backup"
+# adapter = "systemd"
+# unit = "db-backup.service"
+# scope = "user"               # "user" or "system"
+# warning_after = "1d"
+# stale_after = "2d"
+
+# ------------------------------------------------------------------------------
+# 7. Generic Touch-File Marker
+# ------------------------------------------------------------------------------
+# [[source]]
+# name = "custom-script"
+# adapter = "touch"
+# path = "~/.local/state/custom-backup.stamp"
+# warning_after = "2d"
+# stale_after = "7d"

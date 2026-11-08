@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Interactive Terminal UI for Omarchy Backup & Dotfiles Freshness.
+
+Built using Python's standard library `curses` - fast, zero external dependencies.
+"""
+
+from __future__ import annotations
+
+import curses
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+SELF_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SELF_DIR.parent
+CHECKER_BIN = SELF_DIR / "backup-freshness-check"
+
+
+def get_default_config_path() -> Path:
+    xdg_config = os.environ.get("XDG_CONFIG_HOME")
+    base = Path(xdg_config) if xdg_config else Path.home() / ".config"
+    return base / "backup-freshness" / "config.toml"
+
+
+def get_default_state_path() -> Path:
+    xdg_state = os.environ.get("XDG_STATE_HOME")
+    base = Path(xdg_state) if xdg_state else Path.home() / ".local" / "state"
+    return base / "backup-freshness" / "status.json"
+
+
+def load_state(state_file: Path) -> dict:
+    if not state_file.is_file():
+        # Trigger an initial check
+        try:
+            subprocess.run([str(CHECKER_BIN)], check=False, timeout=15)
+        except Exception:
+            pass
+
+    if state_file.is_file():
+        try:
+            with open(state_file, "r") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return {"checked_at": None, "worst_state": "unknown", "sources": []}
+
+
+def run_command_interactive(stdscr: curses.window, cmd: str) -> None:
+    """Temporarily leave curses, run an interactive command in terminal, and return."""
+    curses.def_prog_mode()
+    curses.endwin()
+    print("\033[2J\033[H", end="")  # Clear screen
+    print(f"\033[1;36m==> Running: {cmd}\033[0m\n")
+
+    try:
+        subprocess.run(cmd, shell=True)
+    except Exception as ex:
+        print(f"\033[1;31mCommand failed: {ex}\033[0m")
+
+    print("\n\033[1;32mPress Enter to return to Backup Freshness...\033[0m")
+    try:
+        input()
+    except Exception:
+        pass
+
+    curses.reset_prog_mode()
+    stdscr.clear()
+    stdscr.refresh()
+
+
+def draw_ui(stdscr: curses.window) -> None:
+    # Initialize curses settings
+    curses.curs_set(0)
+    stdscr.nodelay(False)
+    stdscr.keypad(True)
+
+    # Initialize colors if supported
+    if curses.has_colors():
+        curses.start_color()
+        curses.use_default_colors()
+        curses.init_pair(1, curses.COLOR_GREEN, -1)   # OK
+        curses.init_pair(2, curses.COLOR_YELLOW, -1)  # WARNING
+        curses.init_pair(3, curses.COLOR_RED, -1)     # STALE / ERROR
+        curses.init_pair(4, curses.COLOR_CYAN, -1)    # ACCENT
+        curses.init_pair(5, curses.COLOR_WHITE, curses.COLOR_BLUE)  # HIGHLIGHT
+        curses.init_pair(6, curses.COLOR_MAGENTA, -1) # MUTED / UNKNOWN
+
+    state_file = get_default_state_path()
+    config_file = get_default_config_path()
+    selected_idx = 0
+
+    while True:
+        data = load_state(state_file)
+        sources = data.get("sources", [])
+        worst = data.get("worst_state", "unknown").upper()
+        checked_at = data.get("checked_at")
+
+        checked_str = "never"
+        if checked_at:
+            diff = int(time.time() - checked_at)
+            if diff < 60:
+                checked_str = "just now"
+            elif diff < 3600:
+                checked_str = f"{diff // 60}m ago"
+            else:
+                checked_str = f"{diff // 3600}h ago"
+
+        max_y, max_x = stdscr.getmaxyx()
+        stdscr.erase()
+
+        # Header Box
+        header_title = " OMARCHY BACKUP & DOTFILES FRESHNESS "
+        stdscr.addstr(1, 2, header_title, curses.color_pair(4) | curses.A_BOLD)
+
+        # Overall Status Badge
+        worst_color = curses.color_pair(1)
+        if worst == "WARNING":
+            worst_color = curses.color_pair(2)
+        elif worst in ("STALE", "ERROR"):
+            worst_color = curses.color_pair(3)
+        elif worst == "UNKNOWN":
+            worst_color = curses.color_pair(6)
+
+        status_badge = f"[{worst}]"
+        stdscr.addstr(1, len(header_title) + 4, status_badge, worst_color | curses.A_BOLD)
+        stdscr.addstr(1, len(header_title) + len(status_badge) + 6, f"(Checked: {checked_str})", curses.A_DIM)
+
+        stdscr.addstr(2, 2, "─" * max(10, max_x - 4), curses.A_DIM)
+
+        # Table Column Headers
+        col_name = 4
+        col_type = 24
+        col_age = 36
+        col_state = 48
+        col_detail = 60
+
+        header_line = f"  {'NAME':<18} {'TYPE':<10} {'AGE':<10} {'STATE':<10} {'DETAILS'}"
+        stdscr.addstr(3, 2, header_line[: max_x - 4], curses.A_UNDERLINE | curses.A_BOLD)
+
+        if not sources:
+            stdscr.addstr(5, 4, "No backup sources configured.", curses.A_DIM)
+            stdscr.addstr(6, 4, f"Edit configuration: {config_file}", curses.A_DIM)
+        else:
+            if selected_idx >= len(sources):
+                selected_idx = max(0, len(sources) - 1)
+
+            start_y = 5
+            for idx, s in enumerate(sources):
+                row_y = start_y + idx
+                if row_y >= max_y - 4:
+                    break
+
+                is_selected = idx == selected_idx
+                prefix = "❯ " if is_selected else "  "
+
+                name = s.get("name", "unnamed")[:18]
+                adapter = s.get("adapter", "")[:10]
+                age = s.get("human_age", "never")[:10]
+                state = s.get("state", "unknown")[:10]
+                detail = s.get("detail", "")
+                if s.get("error"):
+                    detail = f"ERR: {s['error']}"
+                detail = detail[: max(10, max_x - col_detail - 4)]
+
+                state_color = curses.color_pair(1)
+                if state == "warning":
+                    state_color = curses.color_pair(2)
+                elif state in ("stale", "error"):
+                    state_color = curses.color_pair(3)
+                elif state == "unknown":
+                    state_color = curses.color_pair(6)
+
+                if is_selected:
+                    row_attr = curses.A_BOLD | curses.A_STANDOUT
+                    stdscr.addstr(row_y, 2, f"{prefix}{name:<18} {adapter:<10} {age:<10} {state:<10} {detail}", row_attr)
+                else:
+                    stdscr.addstr(row_y, 2, f"{prefix}{name:<18} {adapter:<10} {age:<10} ", curses.A_NORMAL)
+                    stdscr.addstr(row_y, col_state + 2, f"{state:<10} ", state_color | curses.A_BOLD)
+                    stdscr.addstr(row_y, col_detail + 2, detail, curses.A_DIM if not s.get("error") else curses.color_pair(3))
+
+        # Bottom Action Bar
+        action_y = max_y - 2
+        stdscr.addstr(action_y - 1, 2, "─" * max(10, max_x - 4), curses.A_DIM)
+        help_text = " [b/Enter] Run Backup   [r] Refresh   [d] Git Diff   [c] Edit Config   [q] Quit "
+        stdscr.addstr(action_y, 2, help_text[: max_x - 4], curses.color_pair(4) | curses.A_BOLD)
+
+        stdscr.refresh()
+
+        key = stdscr.getch()
+
+        if key in (ord("q"), ord("Q"), 27):  # 'q' or ESC
+            break
+        elif key in (curses.KEY_UP, ord("k"), ord("K")):
+            if sources:
+                selected_idx = (selected_idx - 1) % len(sources)
+        elif key in (curses.KEY_DOWN, ord("j"), ord("J")):
+            if sources:
+                selected_idx = (selected_idx + 1) % len(sources)
+        elif key in (ord("r"), ord("R")):
+            # Run background check
+            stdscr.addstr(action_y, 2, " Refreshing status... ".ljust(max_x - 4), curses.color_pair(2) | curses.A_BOLD)
+            stdscr.refresh()
+            subprocess.run([str(CHECKER_BIN)], check=False, timeout=15)
+        elif key in (ord("c"), ord("C")):
+            # Edit config file
+            editor = os.environ.get("EDITOR", "nvim" if shutil_which("nvim") else "nano")
+            if not config_file.exists():
+                config_file.parent.mkdir(parents=True, exist_ok=True)
+                # Copy example if available
+                example = REPO_ROOT / "config.example.toml"
+                if example.is_file():
+                    import shutil
+                    shutil.copyfile(example, config_file)
+                else:
+                    config_file.write_text("# Backup Freshness Config\n")
+            run_command_interactive(stdscr, f"{editor} {config_file}")
+            subprocess.run([str(CHECKER_BIN)], check=False, timeout=15)
+        elif key in (ord("d"), ord("D")):
+            # View Git Diff or Details for highlighted source
+            if sources:
+                curr = sources[selected_idx]
+                if curr.get("adapter") == "git":
+                    raw_path = curr.get("path", "~/dotfiles")
+                    path = os.path.expanduser(raw_path)
+                    cmd = f"cd {path} && git status && echo '' && git diff"
+                    run_command_interactive(stdscr, cmd)
+                else:
+                    cmd = f"echo 'Source details for: {curr.get('name')}' && echo 'Status: {curr.get('state')}' && echo 'Age: {curr.get('human_age')}' && echo 'Detail: {curr.get('detail')}'"
+                    run_command_interactive(stdscr, cmd)
+        elif key in (curses.KEY_ENTER, 10, 13, ord("b"), ord("B")):
+            # Run backup now
+            if sources:
+                curr = sources[selected_idx]
+                backup_cmd = curr.get("backup_command")
+                if backup_cmd:
+                    run_command_interactive(stdscr, backup_cmd)
+                    subprocess.run([str(CHECKER_BIN)], check=False, timeout=15)
+                else:
+                    stdscr.addstr(action_y, 2, f" No backup_command configured for {curr.get('name')}! ".ljust(max_x - 4), curses.color_pair(3) | curses.A_BOLD)
+                    stdscr.refresh()
+                    time.sleep(1.2)
+
+
+def shutil_which(prog: str) -> bool:
+    import shutil
+    return shutil.which(prog) is not None
+
+
+def main() -> int:
+    try:
+        curses.wrapper(draw_ui)
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

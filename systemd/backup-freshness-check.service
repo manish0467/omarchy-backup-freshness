@@ -1,0 +1,12 @@
+[Unit]
+Description=Omarchy Backup & Dotfiles Freshness Checker
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/omarchy/plugins/alen.backup-freshness/bin/backup-freshness-check
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

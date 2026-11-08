@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "alen.backup-freshness",
+  "name": "Backup Freshness",
+  "version": "1.0.0",
+  "author": "alen",
+  "license": "MIT",
+  "description": "Backup, sync, and dotfiles freshness indicator for Omarchy with an interactive TUI, background checks, and stale alerts.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Backup Freshness",
+    "description": "Track dotfiles, restic, rsync, btrfs, and systemd backup freshness",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
