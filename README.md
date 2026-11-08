@@ -56,14 +56,10 @@ A lightweight, non-blocking **backup and dotfiles freshness indicator** designed
 
 ### 1. Install as an Omarchy Shell Plugin
 
-From your terminal or repository checkout:
+From your terminal:
 
 ```bash
-# Add to Omarchy's plugin directory
-omarchy plugin add https://github.com/alen/omarchy-backup-freshness.git --enable
-
-# Or for local development from this directory:
-git clone /home/alen/omarchy-backup-freshness ~/.config/omarchy/plugins/alen.backup-freshness
+omarchy plugin add https://github.com/manish0467/omarchy-backup-freshness.git --enable
 ```
 
 ### 2. Enable the Background Checker Service
@@ -71,13 +67,22 @@ git clone /home/alen/omarchy-backup-freshness ~/.config/omarchy/plugins/alen.bac
 Run the included install script to install the systemd timer and generate the initial state:
 
 ```bash
-~/.config/omarchy/plugins/alen.backup-freshness/scripts/install
+~/.config/omarchy/plugins/manish0467.backup-freshness/scripts/install
 ```
 
 This installs:
 - Service: `~/.config/systemd/user/backup-freshness-check.service`
-- Timer: `~/.config/systemd/user/backup-freshness-check.timer` (runs every 10 minutes)
+- Timer: `~/.config/systemd/user/backup-freshness-check.timer` (runs once on boot/restart to conserve battery)
 - Default config: `~/.config/backup-freshness/config.toml`
+
+### Removal
+
+To remove the plugin:
+
+```bash
+~/.config/omarchy/plugins/manish0467.backup-freshness/scripts/uninstall
+omarchy plugin remove manish0467.backup-freshness --yes
+```
 
 ---
 
@@ -146,10 +151,10 @@ backup_command = "rclone sync ~/Documents remote:Documents && touch ~/.local/sta
 
 ### For Omarchy Quickshell Bar
 
-Once enabled with `omarchy plugin enable alen.backup-freshness right`, the widget appears in your status bar. You can position it using:
+Once enabled with `omarchy plugin enable manish0467.backup-freshness right`, the widget appears in your status bar. You can position it using:
 
 ```bash
-omarchy bar move alen.backup-freshness --section right
+omarchy bar move manish0467.backup-freshness --section right
 ```
 
 - **Left-Click**: Launches the floating interactive TUI.
@@ -181,7 +186,7 @@ To access Backup Freshness actions from Omarchy's menu (Super+Space), copy the f
   "backup-freshness.tui": {
     "icon": "󰘔",
     "label": "Open Interactive Status TUI",
-    "action": "omarchy-launch-floating-terminal-with-presentation ~/.config/omarchy/plugins/alen.backup-freshness/bin/backup-freshness-tui"
+    "action": "omarchy-launch-floating-terminal-with-presentation ~/.config/omarchy/plugins/manish0467.backup-freshness/bin/backup-freshness-tui"
   },
   "backup-freshness.check": {
     "icon": "󰑐",
@@ -198,7 +203,7 @@ To access Backup Freshness actions from Omarchy's menu (Super+Space), copy the f
 Launch directly from the terminal with:
 
 ```bash
-~/.config/omarchy/plugins/alen.backup-freshness/bin/backup-freshness-tui
+~/.config/omarchy/plugins/manish0467.backup-freshness/bin/backup-freshness-tui
 ```
 
 | Key | Action |
@@ -217,11 +222,11 @@ Launch directly from the terminal with:
 
 1. **Verify plugin manifest**:
    ```bash
-   omarchy plugin validate ~/.config/omarchy/plugins/alen.backup-freshness
+   omarchy plugin validate ~/.config/omarchy/plugins/manish0467.backup-freshness
    ```
 2. **Inspect check output directly**:
    ```bash
-   ~/.config/omarchy/plugins/alen.backup-freshness/bin/backup-freshness-check --dry-run --verbose
+   ~/.config/omarchy/plugins/manish0467.backup-freshness/bin/backup-freshness-check --dry-run --verbose
    ```
 3. **View background timer logs**:
    ```bash
@@ -229,7 +234,7 @@ Launch directly from the terminal with:
    ```
 4. **Inspect Waybar JSON output**:
    ```bash
-   ~/.config/omarchy/plugins/alen.backup-freshness/bin/backup-freshness-status waybar
+   ~/.config/omarchy/plugins/manish0467.backup-freshness/bin/backup-freshness-status waybar
    ```
 
 ---
@@ -240,7 +245,7 @@ Run the automated test suite:
 
 ```bash
 # Run unit & integration tests
-~/.config/omarchy/plugins/alen.backup-freshness/tests/test_cli.sh
+~/.config/omarchy/plugins/manish0467.backup-freshness/tests/test_cli.sh
 
 # Test UI states visually by simulating mock data
 backup-freshness-check --mock all-ok     # Check turns green/normal

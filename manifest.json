@@ -1,11 +1,13 @@
 {
   "schemaVersion": 1,
-  "id": "alen.backup-freshness",
+  "id": "manish0467.backup-freshness",
   "name": "Backup Freshness",
   "version": "1.0.0",
-  "author": "alen",
+  "author": "manish0467",
   "license": "MIT",
   "description": "Backup, sync, and dotfiles freshness indicator for Omarchy with an interactive TUI, background checks, and stale alerts.",
+  "repository": "https://github.com/manish0467/omarchy-backup-freshness",
+  "homepage": "https://github.com/manish0467/omarchy-backup-freshness",
   "kinds": [
     "bar-widget"
   ],

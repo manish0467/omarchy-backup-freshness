@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Omarchy post-boot hook: runs once when the desktop environment starts
-PLUGIN_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins/alen.backup-freshness"
+PLUGIN_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins/manish0467.backup-freshness"
 if [ -x "$PLUGIN_DIR/bin/backup-freshness-check" ]; then
     "$PLUGIN_DIR/bin/backup-freshness-check" >/dev/null 2>&1 &
 fi

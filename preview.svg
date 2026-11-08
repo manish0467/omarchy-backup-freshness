@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#101317"/>
+      <stop offset="50%" stop-color="#161b22"/>
+      <stop offset="100%" stop-color="#1a202c"/>
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#21262d"/>
+      <stop offset="100%" stop-color="#161b22"/>
+    </linearGradient>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000000" flood-opacity="0.6"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1280" height="720" fill="url(#bg)"/>
+
+  <!-- Top Decorative Bar Preview -->
+  <rect x="140" y="45" width="1000" height="52" rx="14" fill="#181c22" stroke="#30363d" stroke-width="1.5" filter="url(#shadow)"/>
+  <circle cx="170" cy="71" r="7" fill="#f38ba8"/>
+  <circle cx="195" cy="71" r="7" fill="#f9e2af"/>
+  <circle cx="220" cy="71" r="7" fill="#a6e3a1"/>
+  <text x="250" y="77" fill="#8b949e" font-family="monospace" font-size="16">omarchy-bar</text>
+
+  <!-- Bar Widget pills -->
+  <rect x="850" y="55" width="120" height="32" rx="10" fill="#2d1b22" stroke="#f38ba8" stroke-width="1.2"/>
+  <text x="865" y="76" fill="#f38ba8" font-family="sans-serif" font-weight="bold" font-size="14">󰅐 2w</text>
+  <text x="915" y="76" fill="#f38ba8" font-family="sans-serif" font-size="12">STALE</text>
+
+  <rect x="985" y="55" width="110" height="32" rx="10" fill="#1b2d22" stroke="#a6e3a1" stroke-width="1.2"/>
+  <text x="1000" y="76" fill="#a6e3a1" font-family="sans-serif" font-weight="bold" font-size="14">󰅐 2h</text>
+  <text x="1045" y="76" fill="#a6e3a1" font-family="sans-serif" font-size="12">OK</text>
+
+  <!-- Main Terminal Window Card -->
+  <rect x="140" y="125" width="1000" height="520" rx="16" fill="url(#cardGrad)" stroke="#30363d" stroke-width="2" filter="url(#shadow)"/>
+
+  <!-- Window Header -->
+  <path d="M 140 141 A 16 16 0 0 1 156 125 L 1124 125 A 16 16 0 0 1 1140 141 L 1140 175 L 140 175 Z" fill="#161b22"/>
+  <circle cx="170" cy="150" r="6" fill="#ff5f56"/>
+  <circle cx="192" cy="150" r="6" fill="#ffbd2e"/>
+  <circle cx="214" cy="150" r="6" fill="#27c93f"/>
+  <text x="640" y="156" fill="#c9d1d9" font-family="monospace" font-weight="bold" font-size="15" text-anchor="middle">OMARCHY BACKUP &amp; DOTFILES FRESHNESS</text>
+
+  <!-- Terminal Content -->
+  <text x="180" y="215" fill="#58a6ff" font-family="monospace" font-weight="bold" font-size="20">OMARCHY BACKUP &amp; DOTFILES FRESHNESS</text>
+  <rect x="650" y="196" width="90" height="26" rx="6" fill="#da3633"/>
+  <text x="695" y="214" fill="#ffffff" font-family="monospace" font-weight="bold" font-size="14" text-anchor="middle">[STALE]</text>
+  <text x="760" y="214" fill="#8b949e" font-family="monospace" font-size="14">(Checked: just now)</text>
+
+  <!-- Divider -->
+  <line x1="180" y1="235" x2="1100" y2="235" stroke="#30363d" stroke-width="1.5"/>
+
+  <!-- Table Headers -->
+  <text x="210" y="265" fill="#8b949e" font-family="monospace" font-weight="bold" font-size="14">NAME</text>
+  <text x="400" y="265" fill="#8b949e" font-family="monospace" font-weight="bold" font-size="14">TYPE</text>
+  <text x="510" y="265" fill="#8b949e" font-family="monospace" font-weight="bold" font-size="14">AGE</text>
+  <text x="620" y="265" fill="#8b949e" font-family="monospace" font-weight="bold" font-size="14">STATE</text>
+  <text x="740" y="265" fill="#8b949e" font-family="monospace" font-weight="bold" font-size="14">DETAILS</text>
+
+  <!-- Row 1 (Selected Row) -->
+  <rect x="180" y="285" width="920" height="42" rx="8" fill="#30363d" stroke="#58a6ff" stroke-width="1.5"/>
+  <text x="192" y="311" fill="#58a6ff" font-family="monospace" font-weight="bold" font-size="16">❯</text>
+  <text x="210" y="311" fill="#f0f6fc" font-family="monospace" font-weight="bold" font-size="15">dotfiles</text>
+  <text x="400" y="311" fill="#8b949e" font-family="monospace" font-size="15">git</text>
+  <text x="510" y="311" fill="#f85149" font-family="monospace" font-weight="bold" font-size="15">2w</text>
+  <text x="620" y="311" fill="#f85149" font-family="monospace" font-weight="bold" font-size="15">stale</text>
+  <text x="740" y="311" fill="#f0f6fc" font-family="monospace" font-size="14">6 uncommitted, 1 untracked</text>
+
+  <!-- Row 2 -->
+  <text x="210" y="360" fill="#f0f6fc" font-family="monospace" font-size="15">system-restic</text>
+  <text x="400" y="360" fill="#8b949e" font-family="monospace" font-size="15">restic</text>
+  <text x="510" y="360" fill="#3fb950" font-family="monospace" font-weight="bold" font-size="15">3h</text>
+  <text x="620" y="360" fill="#3fb950" font-family="monospace" font-weight="bold" font-size="15">ok</text>
+  <text x="740" y="360" fill="#8b949e" font-family="monospace" font-size="14">snap: 8a4b2c (paths: /home)</text>
+
+  <!-- Row 3 -->
+  <text x="210" y="405" fill="#f0f6fc" font-family="monospace" font-size="15">btrfs-snapshots</text>
+  <text x="400" y="405" fill="#8b949e" font-family="monospace" font-size="15">btrfs</text>
+  <text x="510" y="405" fill="#d29922" font-family="monospace" font-weight="bold" font-size="15">14h</text>
+  <text x="620" y="405" fill="#d29922" font-family="monospace" font-weight="bold" font-size="15">warning</text>
+  <text x="740" y="405" fill="#8b949e" font-family="monospace" font-size="14">snap #42 (timeline)</text>
+
+  <!-- Bottom Divider -->
+  <line x1="180" y1="565" x2="1100" y2="565" stroke="#30363d" stroke-width="1.5"/>
+
+  <!-- Footer Help Bar -->
+  <text x="180" y="598" fill="#58a6ff" font-family="monospace" font-weight="bold" font-size="14">[b/Enter] Run Backup   [r] Refresh   [d] Git Diff   [c] Edit Config   [q] Quit</text>
+  <text x="1090" y="598" fill="#8b949e" font-family="monospace" font-size="13" text-anchor="end">Omarchy Marketplace Plugin</text>
+</svg>

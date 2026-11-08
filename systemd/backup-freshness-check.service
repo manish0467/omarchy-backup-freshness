@@ -4,7 +4,7 @@ After=network.target
 
 [Service]
 Type=oneshot
-ExecStart=%h/.config/omarchy/plugins/alen.backup-freshness/bin/backup-freshness-check
+ExecStart=%h/.config/omarchy/plugins/manish0467.backup-freshness/bin/backup-freshness-check
 StandardOutput=journal
 StandardError=journal
 

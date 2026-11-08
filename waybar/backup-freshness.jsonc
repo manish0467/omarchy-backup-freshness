@@ -4,8 +4,8 @@
     "interval": 60,
     "signal": 8,
     "return-type": "json",
-    "exec": "~/.config/omarchy/plugins/alen.backup-freshness/bin/backup-freshness-status waybar",
-    "on-click": "omarchy-launch-floating-terminal-with-presentation ~/.config/omarchy/plugins/alen.backup-freshness/bin/backup-freshness-tui",
+    "exec": "~/.config/omarchy/plugins/manish0467.backup-freshness/bin/backup-freshness-status waybar",
+    "on-click": "omarchy-launch-floating-terminal-with-presentation ~/.config/omarchy/plugins/manish0467.backup-freshness/bin/backup-freshness-tui",
     "on-click-right": "systemctl --user start backup-freshness-check.service"
   }
 }

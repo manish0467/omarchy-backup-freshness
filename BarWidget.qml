@@ -6,12 +6,12 @@ import qs.Ui
 
 BarWidget {
   id: root
-  moduleName: "alen.backup-freshness"
+  moduleName: "manish0467.backup-freshness"
 
   readonly property string home: Quickshell.env("HOME") || ""
   readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || (home + "/.local/state")) + "/backup-freshness"
   readonly property string statusPath: stateDir + "/status.json"
-  readonly property string pluginBinDir: home + "/.config/omarchy/plugins/alen.backup-freshness/bin"
+  readonly property string pluginBinDir: home + "/.config/omarchy/plugins/manish0467.backup-freshness/bin"
 
   property var statusRecord: null
   property string worstState: "unknown"

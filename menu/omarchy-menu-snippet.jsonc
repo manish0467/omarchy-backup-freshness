@@ -10,12 +10,12 @@
   "backup-freshness.tui": {
     "icon": "󰘔",
     "label": "Open Interactive Status TUI",
-    "action": "omarchy-launch-floating-terminal-with-presentation ~/.config/omarchy/plugins/alen.backup-freshness/bin/backup-freshness-tui"
+    "action": "omarchy-launch-floating-terminal-with-presentation ~/.config/omarchy/plugins/manish0467.backup-freshness/bin/backup-freshness-tui"
   },
   "backup-freshness.check": {
     "icon": "󰑐",
     "label": "Run Freshness Check Now",
-    "action": "systemctl --user start backup-freshness-check.service 2>/dev/null || ~/.config/omarchy/plugins/alen.backup-freshness/bin/backup-freshness-check"
+    "action": "systemctl --user start backup-freshness-check.service 2>/dev/null || ~/.config/omarchy/plugins/manish0467.backup-freshness/bin/backup-freshness-check"
   },
   "backup-freshness.dotfiles": {
     "icon": "󰊢",
