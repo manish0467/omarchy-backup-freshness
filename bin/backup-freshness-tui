@@ -9,6 +9,7 @@ from __future__ import annotations
 import curses
 import json
 import os
+import shlex
 import subprocess
 import sys
 import time
@@ -48,6 +49,57 @@ def load_state(state_file: Path) -> dict:
     return {"checked_at": None, "worst_state": "unknown", "sources": []}
 
 
+def _wait_and_resume(stdscr: curses.window) -> None:
+    print("\n\033[1;32mPress Enter to return to Backup Freshness...\033[0m")
+    try:
+        input()
+    except Exception:
+        pass
+
+    curses.reset_prog_mode()
+    stdscr.clear()
+    stdscr.refresh()
+
+
+def run_argv_interactive(stdscr: curses.window, argv_list: list[list[str]], title: str) -> None:
+    """Temporarily leave curses, run fixed-argv commands without a shell, and return."""
+    curses.def_prog_mode()
+    curses.endwin()
+    print("\033[2J\033[H", end="")
+    print(f"\033[1;36m==> {title}\033[0m\n")
+
+    for idx, argv in enumerate(argv_list):
+        if idx > 0:
+            print()
+        try:
+            subprocess.run(argv, check=False)
+        except Exception as ex:
+            print(f"\033[1;31mCommand failed: {ex}\033[0m")
+
+    _wait_and_resume(stdscr)
+
+
+def show_source_details(stdscr: curses.window, source: dict) -> None:
+    """Render selected source metadata directly in Python without invoking a shell."""
+    curses.def_prog_mode()
+    curses.endwin()
+    print("\033[2J\033[H", end="")
+
+    name = source.get("name", "unnamed")
+    state = source.get("state", "unknown")
+    age = source.get("human_age", "never")
+    detail = source.get("detail", "")
+    if source.get("error"):
+        detail = f"ERR: {source['error']}"
+
+    print(f"Source details for: {name}")
+    print(f"Status: {state}")
+    print(f"Age: {age}")
+    print(f"Detail: {detail}")
+
+    _wait_and_resume(stdscr)
+
+
 def run_command_interactive(stdscr: curses.window, cmd: str) -> None:
     """Temporarily leave curses, run an interactive command in terminal, and return."""
     curses.def_prog_mode()
@@ -60,15 +112,7 @@ def run_command_interactive(stdscr: curses.window, cmd: str) -> None:
     except Exception as ex:
         print(f"\033[1;31mCommand failed: {ex}\033[0m")
 
-    print("\n\033[1;32mPress Enter to return to Backup Freshness...\033[0m")
-    try:
-        input()
-    except Exception:
-        pass
-
-    curses.reset_prog_mode()
-    stdscr.clear()
-    stdscr.refresh()
+    _wait_and_resume(stdscr)
 
 
 def draw_ui(stdscr: curses.window) -> None:
@@ -216,7 +260,8 @@ def draw_ui(stdscr: curses.window) -> None:
                     shutil.copyfile(example, config_file)
                 else:
                     config_file.write_text("# Backup Freshness Config\n")
-            run_command_interactive(stdscr, f"{editor} {config_file}")
+            editor_argv = shlex.split(editor) or ["nano"]
+            run_argv_interactive(stdscr, [editor_argv + [str(config_file)]], f"Editing {config_file}")
             subprocess.run([str(CHECKER_BIN)], check=False, timeout=15)
         elif key in (ord("d"), ord("D")):
             # View Git Diff or Details for highlighted source
@@ -224,12 +269,14 @@ def draw_ui(stdscr: curses.window) -> None:
                 curr = sources[selected_idx]
                 if curr.get("adapter") == "git":
                     raw_path = curr.get("path", "~/dotfiles")
-                    path = os.path.expanduser(raw_path)
-                    cmd = f"cd {path} && git status && echo '' && git diff"
-                    run_command_interactive(stdscr, cmd)
+                    path = os.path.expanduser(str(raw_path))
+                    run_argv_interactive(
+                        stdscr,
+                        [["git", "-C", path, "status"], ["git", "-C", path, "diff"]],
+                        f"Git status & diff: {path}",
+                    )
                 else:
-                    cmd = f"echo 'Source details for: {curr.get('name')}' && echo 'Status: {curr.get('state')}' && echo 'Age: {curr.get('human_age')}' && echo 'Detail: {curr.get('detail')}'"
-                    run_command_interactive(stdscr, cmd)
+                    show_source_details(stdscr, curr)
         elif key in (curses.KEY_ENTER, 10, 13, ord("b"), ord("B")):
             # Run backup now
             if sources:
