@@ -15,6 +15,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from adapters.base import SourceStatus, format_human_age, parse_duration
 from adapters.git_repo import GitRepoAdapter
+from adapters.rsync_rclone import MAX_LOG_TAIL_BYTES, RsyncRcloneAdapter, _read_tail_lines
 from adapters.touch_file import TouchFileAdapter
 
 
@@ -104,6 +105,51 @@ class TestTouchFileAdapter(unittest.TestCase):
         self.assertEqual(status.detail, "Backup complete successfully")
         self.assertIsNotNone(status.last_success)
         Path(tf_path).unlink(missing_ok=True)
+
+
+class TestRsyncRcloneAdapter(unittest.TestCase):
+    def test_bounded_tail_on_large_log(self):
+        adapter = RsyncRcloneAdapter()
+        now_str = time.strftime("%Y/%m/%d %H:%M:%S")
+        with tempfile.NamedTemporaryFile("w", delete=False) as tf:
+            # Write > 2x MAX_LOG_TAIL_BYTES of old error lines, then a clean recent tail
+            old_line = "2020/01/01 00:00:00 ERROR old failure that should be outside tail\n"
+            repeat = (MAX_LOG_TAIL_BYTES * 2) // len(old_line) + 10
+            tf.write(old_line * repeat)
+            for i in range(55):
+                tf.write(f"{now_str} INFO: Transferred file {i}, 0 errors\n")
+            log_path = tf.name
+
+        try:
+            tail = _read_tail_lines(Path(log_path))
+            self.assertEqual(len(tail), 50)
+            self.assertNotIn("2020/01/01", "\n".join(tail))
+
+            cfg = {"name": "rclone-job", "log_file": log_path, "warning_after": "1h", "stale_after": "2h"}
+            status = adapter.check(cfg, {})
+            self.assertEqual(status.state, "ok")
+            self.assertEqual(status.detail, f"Log updated {Path(log_path).name}")
+            self.assertIsNotNone(status.last_success)
+        finally:
+            Path(log_path).unlink(missing_ok=True)
+
+    def test_empty_and_single_long_line_log(self):
+        with tempfile.NamedTemporaryFile("wb", delete=False) as tf:
+            empty_path = tf.name
+        try:
+            self.assertEqual(_read_tail_lines(Path(empty_path)), [])
+        finally:
+            Path(empty_path).unlink(missing_ok=True)
+
+        with tempfile.NamedTemporaryFile("wb", delete=False) as tf:
+            tf.write(b"x" * (MAX_LOG_TAIL_BYTES * 2))
+            long_path = tf.name
+        try:
+            tail = _read_tail_lines(Path(long_path))
+            self.assertEqual(len(tail), 1)
+            self.assertEqual(len(tail[0]), MAX_LOG_TAIL_BYTES)
+        finally:
+            Path(long_path).unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

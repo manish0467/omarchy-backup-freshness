@@ -11,6 +11,32 @@ from typing import Any, Dict
 from .base import BaseAdapter, SourceStatus, parse_duration
 
 
+MAX_LOG_TAIL_BYTES = 64 * 1024
+MAX_LOG_TAIL_LINES = 50
+
+
+def _read_tail_lines(
+    path: Path,
+    max_lines: int = MAX_LOG_TAIL_LINES,
+    max_bytes: int = MAX_LOG_TAIL_BYTES,
+) -> list[str]:
+    """Read at most `max_lines` from the last `max_bytes` of `path`."""
+    with path.open("rb") as fh:
+        fh.seek(0, os.SEEK_END)
+        file_size = fh.tell()
+        if file_size == 0:
+            return []
+        start_pos = max(0, file_size - max_bytes)
+        fh.seek(start_pos, os.SEEK_SET)
+        raw = fh.read(max_bytes)
+
+    if start_pos > 0 and b"\n" in raw:
+        # Drop the partial line at the seek boundary so we don't split a line or UTF-8 char.
+        raw = raw.split(b"\n", 1)[1]
+
+    return raw.decode("utf-8", errors="replace").splitlines()[-max_lines:]
+
+
 class RsyncRcloneAdapter(BaseAdapter):
     adapter_name = "rsync_rclone"
 
@@ -75,8 +101,8 @@ class RsyncRcloneAdapter(BaseAdapter):
                 return status
 
             try:
-                # Read last 50 lines to find success markers or completion timestamps
-                lines = lf.read_text(errors="replace").splitlines()[-50:]
+                # Read bounded tail to find success markers or completion timestamps
+                lines = _read_tail_lines(lf)
                 full_tail = "\n".join(lines)
 
                 # Look for rclone success pattern:
